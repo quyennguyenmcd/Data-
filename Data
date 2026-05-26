@@ -1,0 +1,470 @@
+# TÀI LIỆU MÔ TẢ HỆ THỐNG BÁO CÁO ĐÀO TẠO THÔNG MINH
+## TỔNG CÔNG TY BẢO VIỆT NHÂN THỌ (BVNT) — Phiên bản 2026
+
+---
+
+## I. TỔNG QUAN HỆ THỐNG
+
+### 1.1 Mục tiêu
+Hệ thống báo cáo đào tạo thông minh được xây dựng nhằm:
+- Tổng hợp và phân tích toàn bộ dữ liệu đào tạo cán bộ BVNT năm 2026
+- Tự động cảnh báo sớm các trường hợp cần can thiệp
+- Tra cứu nhanh theo cá nhân, đơn vị, phòng ban
+- Theo dõi tiến độ hoàn thành Bản đồ Học tập (BĐHT)
+- Đối chiếu kế hoạch vs thực tế triển khai
+
+### 1.2 Nguồn dữ liệu đầu vào
+| Tên file | Sheet nguồn | Nội dung |
+|----------|-------------|---------|
+| Bao_cao_du_lieu_Dao_tao_tong_hop_2026.xlsx | Dữ liệu HV 2026 | 843 bản ghi lượt tham dự, 623 học viên duy nhất, 30 khóa học từ 01/01/2026–19/05/2026 |
+| Bao_cao_du_lieu_Dao_tao_tong_hop_2026.xlsx | KH năm TCNS | Kế hoạch đào tạo năm 2026: chương trình, đối tượng, số lượng, tiến độ |
+
+### 1.3 Cột dữ liệu nguồn được sử dụng
+| Cột | Vai trò trong hệ thống |
+|-----|----------------------|
+| Họ và tên | Định danh học viên, hiển thị báo cáo |
+| Mã NV | Khóa chính để tra cứu, nhóm dữ liệu |
+| Phòng/bộ phận | Phân tích theo phòng ban |
+| Chức danh | Phân tầng năng lực, gán Tier |
+| Đơn vị | Phân tích theo CTTV / Trụ sở chính |
+| Tên khóa đào tạo | Đếm số khóa, phân tích nội dung |
+| Mã khóa đào tạo | Đối chiếu với BĐHT (prefix CL./ CM.) |
+| Khung năng lực | Xác định khóa có trong BĐHT (Cốt lõi / Chuyên môn) |
+| Thời gian bắt đầu | Tính tháng, quý, ngày chưa học, so sánh theo thời gian |
+| Thời lượng | Tính tổng giờ đào tạo |
+| Trạng thái | Đo tỷ lệ hoàn thành (Hoàn thành / Chưa cập nhật) |
+| Kết quả đánh giá | Kirkpatrick Level 2 (hiện đang trống) |
+| Mức độ hài lòng | Kirkpatrick Level 1 (hiện đang trống) |
+| Đánh giá quản lý sau ĐT | Kirkpatrick Level 3 (hiện đang trống) |
+
+### 1.4 Cột dữ liệu nguồn KHÔNG sử dụng (lý do)
+| Cột | Lý do không đưa vào báo cáo |
+|-----|---------------------------|
+| Chi phí | Toàn bộ giá trị rỗng |
+| Đơn vị đào tạo 2 | Trùng lặp, không thêm giá trị |
+| CQL | Không cần thiết cho phân tích đào tạo |
+| Giảng viên | Phần lớn rỗng |
+| Hình thức điểm danh | Không đủ dữ liệu để phân tích |
+| Tình trạng hoàn thành | Toàn bộ rỗng |
+
+---
+
+## II. CẤU TRÚC CÁC SHEET VÀ CÁCH LẤY DỮ LIỆU
+
+### SHEET 1: TRA CỨU (Tra cứu hồ sơ cá nhân)
+**Mục đích:** Nhập 1 mã NV hoặc tên → xem toàn bộ hồ sơ đào tạo của người đó ngay lập tức.
+
+**Cách hoạt động:**
+- Ô B4 (màu vàng): người dùng nhập Mã NV (ví dụ: L2508258389) hoặc Họ tên đầy đủ
+- Ô H4 (ẩn): chứa công thức MATCH tìm vị trí dòng trong _DATA_NV
+  ```
+  =IFERROR(MATCH($B$4,_DATA_NV!$A:$A,0), IFERROR(MATCH($B$4,_DATA_NV!$B:$B,0),0))
+  ```
+- Tất cả ô kết quả dùng công thức INDEX trỏ về _DATA_NV theo dòng tìm được
+
+**Dữ liệu hiển thị:**
+| Nhóm | Trường | Cột trong _DATA_NV |
+|------|--------|--------------------|
+| Thông tin cá nhân | Họ và tên | HoTen (B) |
+| | Mã nhân viên | MaNV (A) |
+| | Đơn vị/CTTV | DonVi (C) |
+| | Phòng/bộ phận | Phong (D) |
+| | Chức danh | ChucDanh (E) |
+| | Cảnh báo tổng hợp | CanhBao (X) |
+| Số liệu | Tổng lượt học | TongLuot (F) |
+| | Số khóa | SoKhoa (G) |
+| | Tổng giờ (ngày) | TongGio (H) |
+| | Hoàn thành | HoanThanh (I) |
+| | Lần cuối học | LanCuoi (J) |
+| | Ngày chưa học | NgayChuaHoc (K) — đỏ nếu >90 |
+| BĐHT | % hoàn thành | BDHTpct (W) |
+| | Khóa còn thiếu | 9 - BDHTdone (U) |
+| | 9 khóa chi tiết | B0–B8 (L–T): ✔ hoặc – |
+
+**Cảnh báo tự động trên sheet này:**
+- Ngày chưa học >90: ô màu đỏ
+- Conditional format cột I (BĐHT icon): ✔ → nền xanh, ✘ → nền đỏ
+
+---
+
+### SHEET 2: TRA CỨU ĐƠN VỊ (Tra cứu theo đơn vị / phòng ban)
+**Mục đích:** Xem tổng hợp hoạt động đào tạo của 1 đơn vị cụ thể + bảng chi tiết tất cả phòng ban.
+
+**Cách hoạt động:**
+- Ô B4 (màu vàng): nhập tên đơn vị (ví dụ: "An Giang", "Trụ sở chính", "Hà Nội")
+- Ô H4 (ẩn): MATCH tìm đơn vị trong _DATA_UNIT_SUM
+- KPI tự động cập nhật: lượt học, HV, số khóa, giờ, hoàn thành, % HT, số phòng ban
+
+**Bảng chi tiết (dòng 15 trở xuống):**
+- Liệt kê toàn bộ 111 đơn vị × 79 phòng ban (tổng ~450 dòng)
+- AutoFilter tại dòng 15 để lọc theo cột bất kỳ
+- Freeze panes tại B16 để cố định tiêu đề
+
+**Cột dữ liệu bảng:**
+| Cột | Nguồn tính | Mô tả |
+|-----|-----------|-------|
+| Đơn vị/CTTV | df.groupby('Đơn vị') | Tên đơn vị |
+| Phòng/bộ phận | df.groupby('Phòng/bộ phận') | Tên phòng |
+| Lượt học | COUNT(*) | Tổng số bản ghi |
+| HV | NUNIQUE(Mã NV) | Số học viên duy nhất |
+| Số khóa | NUNIQUE(Tên khóa) | Số khóa đã tham gia |
+| Tổng giờ | SUM(Thời lượng) | Tổng ngày/giờ học |
+| Hoàn thành | COUNT(Trạng thái='Hoàn thành') | Lượt đã hoàn thành |
+| % HT | Hoàn thành / Lượt học | Tỷ lệ hoàn thành |
+| Trong BĐHT | COUNT(Khung NL không rỗng) | Lượt thuộc BĐHT |
+| % BĐHT | Trong BĐHT / Lượt học | Tỷ lệ hoạt động BĐHT |
+| Lần cuối học | MAX(Thời gian bắt đầu) | Ngày tham dự gần nhất |
+| Ghi chú | Phân loại tự động | 🔴 Ít (<5) / ⚠ Thấp / ✔ TB / ⭐ Tích cực |
+
+**Conditional formatting:**
+- Cột % HT (I): Color scale đỏ → vàng → xanh
+- Cột Số khóa (E): Data bar màu xanh
+
+---
+
+### SHEET 3: TỔNG HỢP (Executive Summary)
+**Mục đích:** Dashboard tổng quan cho Ban lãnh đạo, cập nhật nhanh tình hình đào tạo.
+
+**6 KPI chính:**
+| KPI | Giá trị | Cách tính |
+|-----|---------|----------|
+| Tổng lượt học | 843 | len(df) |
+| HV duy nhất | 623 | df['Mã NV'].nunique() |
+| Số khóa | 30 | df['Tên khóa'].nunique() |
+| Tổng giờ ĐT | 1,608 giờ | df['Thời lượng'].sum() |
+| Đã hoàn thành | 189 lượt | (Trạng thái == 'Hoàn thành').sum() |
+| Tỷ lệ hoàn thành | 22.4% | 189 / 843 |
+
+**Bảng tóm tắt cảnh báo:**
+- 8 trường hợp học >2 khóa/quý (Cảnh báo A)
+- 91 người chưa học >90 ngày (Cảnh báo B: 48 trường hợp >120 ngày + 43 trường hợp 90–120 ngày)
+- 619 người chưa đạt 25% BĐHT (Cảnh báo C)
+
+**Bảng biến động theo tháng (T1–T5/2026):**
+| Tháng | Lượt học | HV | Số khóa | Giờ ĐT | Hoàn thành | Tích lũy |
+|-------|---------|----|---------|---------|-----------|---------:|
+| T1/2026 | 177 | 152 | 8 | 0 | 30 | 177 |
+| T2/2026 | 60 | 60 | 3 | 15 | 29 | 237 |
+| T3/2026 | 170 | 162 | 5 | 274 | 100 | 407 |
+| T4/2026 | 221 | 214 | 6 | 882 | 30 | 628 |
+| T5/2026 | 214 | 194 | 7 | 428 | 0 | 842 |
+
+*Lưu ý: T1/2026 giờ = 0 do thời lượng các khóa online hàm thụ chưa nhập; T5/2026 hoàn thành = 0 do chưa cập nhật kết quả.*
+
+---
+
+### SHEET 4: CẢNH BÁO A (Học >2 khóa / quý)
+**Mục đích:** Phát hiện học viên bị xếp lịch dồn quá nhiều khóa trong 1 quý, ảnh hưởng chất lượng tiếp thu.
+
+**Ngưỡng cảnh báo:** Số lượt tham dự trong cùng 1 quý > 2
+
+**Cách tính:**
+```python
+quy_count = df.groupby(['Mã NV', 'Họ và tên', 'Quý']).size()
+alert_a = quy_count[quy_count > 2]
+```
+
+**Kết quả hiện tại: 8 trường hợp (tất cả ở mức 3 khóa/quý):**
+| Họ và tên | Mã NV | Quý | Số khóa |
+|-----------|-------|-----|---------|
+| Lê Thị Hà Thu | L1311061399 | Q1 | 3 |
+| Lê Trọng Nghĩa | L1610052699 | Q1 | 3 |
+| Vũ Thị Hương Giang | L1702282985 | Q1 | 3 |
+| Cao Trọng Mãi Anh | L1707033253 | Q2 | 3 |
+| Nguyễn Thị Phương Nga | L1904077386 | Q1 | 3 |
+| Trần Tuấn Anh | L1904246196 | Q2 | 3 |
+| Hoàng Nguyễn Duy Khánh | L1905046207 | Q2 | 3 |
+| Lê Thị Ngọc Mai | L2508118387 | Q1 | 3 |
+
+**Cột dữ liệu:**
+- Họ và tên, Mã NV, Đơn vị, Chức danh, Quý
+- Số khóa: số lượt trong quý đó
+- Mức độ: 🔴 Rất cao (≥5) / 🟡 Cao (3–4) / 🟢 Bình thường
+- Danh sách khóa: tên tất cả khóa đã học trong quý đó (phân cách |)
+
+---
+
+### SHEET 5: CẢNH BÁO B (Lâu chưa học)
+**Mục đích:** Phát hiện cán bộ lâu không tham gia đào tạo, nguy cơ tụt hậu kiến thức.
+
+**Cách tính:**
+```python
+last_train = df.groupby('Mã NV')['Thời gian bắt đầu'].max()
+ngay_chua_hoc = (REF_DATE - last_train).dt.days
+# REF_DATE = 19/05/2026
+```
+
+**Phân loại và số lượng hiện tại:**
+| Mức cảnh báo | Ngưỡng | Số người | Màu |
+|-------------|--------|---------|-----|
+| 🔴 Nghiêm trọng | >120 ngày | 48 người | Đỏ |
+| 🟡 Cần chú ý | 90–120 ngày | 43 người | Vàng |
+| 🟠 Theo dõi | 60–90 ngày | 150 người | Cam |
+| 🟢 Bình thường | <60 ngày | 382 người | Xanh |
+
+**Cột dữ liệu:** Họ và tên, Mã NV, Đơn vị, Phòng/bộ phận, Chức danh, Lần cuối tham dự, Số ngày chưa học, Mức cảnh báo
+
+**Conditional formatting:**
+- Data bar màu đỏ trên cột "Số ngày chưa học"
+- Màu nền và màu chữ theo mức cảnh báo
+
+---
+
+### SHEET 6: CẢNH BÁO C (Chưa hoàn thành BĐHT)
+**Mục đích:** Theo dõi mức độ hoàn thành Bản đồ Học tập 9 khóa bắt buộc cho mỗi học viên.
+
+**Định nghĩa BĐHT (9 khóa):**
+| Mã khóa | Tên khóa | Khung NL |
+|---------|----------|----------|
+| CL.KN.QLTG-KH | Quản lý thời gian & lập kế hoạch | Cốt lõi |
+| CL.KT.HAMTHU1 | BHNT Hàm thụ I | Cốt lõi |
+| CL.KT.HAMTHU2 | BHNT Hàm thụ II | Cốt lõi |
+| CL.KT.HAMTHU3 | BHNT Hàm thụ III | Cốt lõi |
+| CM.KN.POWERBI | Power BI | Chuyên môn |
+| CM.KT.DVKH | DVKH trong Cty BHNT | Chuyên môn |
+| CM.KT.MKT | Marketing trong Cty BHNT | Chuyên môn |
+| CM.KT.ĐGRR | Đánh giá rủi ro BHNT | Chuyên môn |
+| CM.KT.ĐTBH | Hoạt động đầu tư BHNT | Chuyên môn |
+
+*Logic xác định: khóa có Khung năng lực = 'Cốt lõi' hoặc 'Chuyên môn' được tính vào BĐHT*
+
+**Cách tính:**
+```python
+bdht_done = df[df['Khung NL'].notna()].groupby('Mã NV')['Mã khóa'].nunique()
+pct_bdht = bdht_done / 9  # tổng 9 khóa BĐHT
+missing = set(9 khóa) - set(khóa đã học của người đó)
+```
+
+**Phân loại và số lượng hiện tại:**
+| Mức | Ngưỡng % | Số người | Màu |
+|-----|----------|---------|-----|
+| 🔴 Khẩn cấp | <25% (0–2 khóa) | 619 người | Đỏ |
+| 🟡 Cần cải thiện | 25–50% (3–4 khóa) | 5 người | Vàng |
+| 🟠 Đang phát triển | 50–75% (5–6 khóa) | 0 người | Cam |
+| 🟢 Tốt | ≥75% (7–9 khóa) | 0 người | Xanh |
+
+*Phân tích: Tỷ lệ hoàn thành BĐHT rất thấp vì đây là năm đầu triển khai đồng bộ. Hầu hết CB chỉ tham gia 1–2 khóa trong năm 2026.*
+
+**Cột đặc biệt "Khóa còn thiếu":** liệt kê tên đầy đủ tất cả khóa BĐHT chưa hoàn thành theo từng người — đây là trường quan trọng nhất để lập kế hoạch đào tạo bổ sung.
+
+---
+
+### SHEET 7: PIVOT_BĐHT (Ma trận tra cứu BĐHT)
+**Mục đích:** Ma trận học viên × 9 khóa BĐHT, cho phép nhìn tổng thể ai đã học khóa nào.
+
+**Cấu trúc bảng:**
+- Cột cố định: Đơn vị, Họ và tên, Mã NV, Chức danh, Số khóa BĐHT, % BĐHT
+- Cột động: 9 cột = 9 khóa BĐHT (hiển thị ✔ hoặc –)
+- Dòng cuối: Tổng số người đã học từng khóa
+
+**Cách tính giá trị ✔/–:**
+```python
+for mã_khóa in BĐHT_KEYS:
+    đã_học = mã_khóa in set(khóa_của_người_đó)
+    giá_trị = '✔' if đã_học else '–'
+```
+
+**AutoFilter + Freeze panes:** Lọc theo đơn vị, chức danh, hoặc % BĐHT; cố định 4 cột đầu khi cuộn ngang.
+
+**Conditional formatting:**
+- Cột % BĐHT: Color scale đỏ → vàng → xanh
+- Cột "Số khóa BĐHT": Data bar xanh
+
+---
+
+### SHEET 8: CHI TIẾT CÁ NHÂN
+**Mục đích:** Toàn bộ 623 học viên với đầy đủ 14 chỉ số trong 1 bảng — dùng AutoFilter để deep dive.
+
+**4 KPI dẫn đầu:**
+| KPI | Giá trị | Mô tả |
+|-----|---------|-------|
+| ≥4 khóa 🌟 | N người | Học viên nổi bật |
+| 2–3 khóa 📘 | N người | Đang phát triển |
+| 1 khóa 🔴 | N người | Cần hỗ trợ |
+| TB giờ/NV | X giờ | Trung bình giờ học/người |
+
+**14 cột dữ liệu:**
+| Cột | Nguồn | Mô tả |
+|-----|-------|-------|
+| Họ và tên | df | Tên học viên |
+| Mã NV | df | Mã nhân viên |
+| Đơn vị | df | Đơn vị/CTTV |
+| Phòng/bộ phận | df | Phòng công tác |
+| Chức danh | df | Chức vụ hiện tại |
+| Tổng lượt | COUNT per NV | Tổng số lần tham dự |
+| Số khóa | NUNIQUE per NV | Số khóa duy nhất |
+| Tổng giờ | SUM per NV | Tổng thời lượng (ngày) |
+| Hoàn thành | COUNT(HT) per NV | Số lượt đã hoàn thành |
+| % HT | HT / Tổng lượt | Tỷ lệ hoàn thành |
+| Trong BĐHT | COUNT(BĐHT) per NV | Lượt học trong BĐHT |
+| Lần cuối học | MAX(Ngày BĐ) per NV | Ngày tham dự gần nhất |
+| Ngày chưa học | REF - Lần cuối | Số ngày từ lần cuối đến 19/05 |
+| Tier | Phân loại tự động | 🌟 ≥4 / 📘 2–3 / 🔴 1 khóa |
+
+**Logic Tier:**
+```python
+tier = '🌟' if so_khoa >= 4 else ('📘' if so_khoa >= 2 else '🔴')
+```
+
+**Conditional formatting:**
+- Cột % HT: Color scale đỏ → xanh
+- Cột Số khóa: Data bar xanh
+- Cột Ngày chưa học: Font đỏ nếu >120 ngày
+
+---
+
+### SHEET 9: ĐƠN VỊ & PHÒNG BAN
+**Mục đích:** Bảng tổng hợp toàn bộ phòng ban có hoạt động đào tạo, sắp xếp theo lượt học giảm dần.
+
+**Cách tính:**
+```python
+dept = df.groupby(['Đơn vị', 'Phòng/bộ phận']).agg(
+    luot = COUNT(*),
+    hv   = NUNIQUE(Mã NV),
+    khoa = NUNIQUE(Tên khóa),
+    gio  = SUM(Thời lượng),
+    ht   = COUNT(Trạng thái='Hoàn thành')
+)
+```
+
+**Top 5 phòng ban nhiều lượt nhất:**
+| Phòng/bộ phận | Lượt học |
+|---------------|---------|
+| Phòng Dịch vụ khách hàng | 140 |
+| Phòng Hỗ trợ kinh doanh | 78 |
+| Hỗ trợ kinh doanh | 71 |
+| Phòng Phát triển kinh doanh 2 | 70 |
+| Phòng Phát triển kinh doanh 1 | 68 |
+
+**Ghi chú tự động:** ⚡ Nhóm lớn (≥100 lượt) / ⚠ Cần tăng (<20 lượt) / ✔ Bình thường
+
+---
+
+### SHEET 10: THÁNG & QUÝ
+**Mục đích:** Phân tích xu hướng theo thời gian — KH vs TT, tích lũy, so sánh tháng trước.
+
+**Bảng 1 — Chi tiết theo tháng:**
+| Cột | Cách tính |
+|-----|----------|
+| Lượt | COUNT(*) theo tháng |
+| HV | NUNIQUE(Mã NV) theo tháng |
+| Số khóa | NUNIQUE(Tên khóa) theo tháng |
+| Tổng giờ | SUM(Thời lượng) theo tháng |
+| Hoàn thành | COUNT(HT='Hoàn thành') theo tháng |
+| % HT | HT / Lượt |
+| Tích lũy | CUMSUM(Lượt) từ T1 đến hiện tại |
+| ± T trước | Lượt(T) - Lượt(T-1) — xanh nếu dương, đỏ nếu âm |
+
+**Bảng 2 — Tổng hợp theo Quý:**
+| Quý | Lượt | HV | Khóa | Giờ | HT | % HT | Trạng thái |
+|-----|------|----|----|-----|-----|-----|------------|
+| Q1 | 407 | ~350 | 8 | 289 | 159 | 39.1% | Đã kết thúc |
+| Q2 | 435 | ~400 | 7 | 1310 | 30 | 6.9% | Đang triển khai |
+
+**Bảng 3 — KH vs Thực tế:**
+- Đối chiếu từng chương trình trong KH năm TCNS với số lượng thực tế học viên
+- Icon tự động: ✅ Đã hoàn thành / 🔄 Đang triển khai / ⚠ Chưa triển khai
+- Cột "Ghi chú": ✅ Đạt KH / ⚠ Chưa đủ / 🔴 Thiếu nhiều (so tỷ lệ thực/kế hoạch)
+
+---
+
+### SHEET ẨN: _DATA_NV (Dữ liệu học viên — backend)
+**Mục đích:** Bảng trung gian lưu toàn bộ hồ sơ tổng hợp 623 học viên, phục vụ các công thức INDEX/MATCH của sheet TRA CỨU.
+
+**Không hiển thị với người dùng (sheet_state = hidden)**
+
+**24 cột:**
+| Cột | Tên | Nội dung |
+|-----|-----|---------|
+| A | MaNV | Mã nhân viên (khóa tra cứu) |
+| B | HoTen | Họ và tên |
+| C | DonVi | Đơn vị |
+| D | Phong | Phòng/bộ phận |
+| E | ChucDanh | Chức danh |
+| F | TongLuot | Tổng số lượt tham dự |
+| G | SoKhoa | Số khóa duy nhất |
+| H | TongGio | Tổng thời lượng (ngày) |
+| I | HoanThanh | Số lượt hoàn thành |
+| J | LanCuoi | Ngày tham dự cuối cùng (dd/mm/yyyy) |
+| K | NgayChuaHoc | Số ngày từ lần cuối đến 19/05/2026 |
+| L | B0 (CL.KN.QLTG-KH) | ✔ hoặc – |
+| M | B1 (CL.KT.HAMTHU1) | ✔ hoặc – |
+| N | B2 (CL.KT.HAMTHU2) | ✔ hoặc – |
+| O | B3 (CL.KT.HAMTHU3) | ✔ hoặc – |
+| P | B4 (CM.KN.POWERBI) | ✔ hoặc – |
+| Q | B5 (CM.KT.DVKH) | ✔ hoặc – |
+| R | B6 (CM.KT.MKT) | ✔ hoặc – |
+| S | B7 (CM.KT.ĐGRR) | ✔ hoặc – |
+| T | B8 (CM.KT.ĐTBH) | ✔ hoặc – |
+| U | BDHTdone | Số khóa BĐHT đã hoàn thành (0–9) |
+| V | BDHTtotal | Tổng BĐHT = 9 (hằng số) |
+| W | BDHTpct | % BĐHT = BDHTdone / 9 × 100 |
+| X | CanhBao | Chuỗi cảnh báo tổng hợp (tự động) |
+
+**Logic tạo cột CanhBao:**
+```python
+if ngay_chua_hoc > 120:   thêm "🔴 Chưa học {n} ngày"
+elif ngay_chua_hoc > 90:  thêm "🟡 Chưa học {n} ngày"
+for quý, n in quy_count:
+    if n > 2:              thêm "🟡 Học dồn {quý}: {n} khóa"
+if bdht_pct < 25%:         thêm "🔴 BĐHT {pct}%"
+elif bdht_pct < 75%:       thêm "🟡 BĐHT {pct}%"
+nếu không có gì:           "🟢 Bình thường"
+```
+
+---
+
+### SHEET ẨN: _DATA_UNIT / _DATA_UNIT_SUM (Dữ liệu đơn vị — backend)
+**_DATA_UNIT:** 12 cột × ~450 dòng (1 dòng / đơn vị×phòng)
+**_DATA_UNIT_SUM:** 8 cột × 111 dòng (1 dòng / đơn vị)
+
+Phục vụ sheet TRA CỨU ĐƠN VỊ qua công thức INDEX/MATCH.
+
+---
+
+## III. QUY TRÌNH CẬP NHẬT DỮ LIỆU
+
+### Khi có dữ liệu mới
+1. Cập nhật file nguồn: `Bao_cao_du_lieu_Dao_tao_tong_hop_2026.xlsx`, sheet `Dữ liệu HV 2026`
+2. Chạy lại script Python:
+   ```bash
+   python3 smart_report.py
+   ```
+3. Script tự động tái tạo toàn bộ file Excel với dữ liệu mới
+
+### Các tham số cần điều chỉnh theo thời gian
+| Tham số | Vị trí trong code | Mô tả |
+|---------|-------------------|-------|
+| REF_DATE | smart_report.py, dòng đầu | Ngày tính "ngày chưa học" |
+| Ngưỡng Cảnh báo B | compute() → alert_b | >90 ngày / >120 ngày |
+| Ngưỡng Cảnh báo A | compute() → alert_a | >2 khóa/quý |
+| Danh sách BDHT_KEYS | compute() | 9 mã khóa BĐHT bắt buộc |
+| SRC_DATA | đầu file | Đường dẫn file nguồn |
+
+---
+
+## IV. CÁC ĐIỂM DỮ LIỆU ĐANG TRỐNG — CẦN BỔ SUNG
+
+| Trường | Sheet nguồn | Tác động khi có dữ liệu |
+|--------|-------------|------------------------|
+| Kết quả đánh giá | Dữ liệu HV 2026 | Báo cáo Kirkpatrick Level 2, phân tích chất lượng học tập |
+| Mức độ hài lòng | Dữ liệu HV 2026 | Báo cáo Kirkpatrick Level 1, NPS đào tạo |
+| Đánh giá quản lý sau ĐT | Dữ liệu HV 2026 | Kirkpatrick Level 3, tỷ lệ áp dụng vào công việc |
+| Chi phí đào tạo | Dữ liệu HV 2026 | Tính ROI đào tạo (Phillips Level 5) |
+| Số lượng tham dự thực tế | KH năm TCNS | Đối chiếu KH vs TT chính xác hơn |
+
+---
+
+## V. FILE VÀ CÔNG CỤ TRONG BỘ HỆ THỐNG
+
+| File | Mô tả | Dùng cho |
+|------|-------|---------|
+| BVNT_HeThong_BaoCao_2026.xlsx | File báo cáo Excel đầy đủ 10 sheets | Báo cáo chính thức, tra cứu hàng ngày |
+| BVNT_SmartReport_2026.xlsx | Phiên bản 8 sheets (không có TRA CỨU) | Phân tích sâu, lưu trữ |
+| BVNT_TraCuu_CaNhan.html | App tra cứu cá nhân trên trình duyệt | Giao diện đẹp, tra cứu nhanh |
+| smart_report.py | Script Python tự động | Tái tạo file khi cập nhật dữ liệu |
+
+---
+
+*Tài liệu này được tạo tự động từ hệ thống. Cập nhật lần cuối: 19/05/2026.*
+*Liên hệ: Phòng Tổ chức và Nhân sự — Team Đào tạo*
